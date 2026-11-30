@@ -3,6 +3,8 @@
 from relationalai.semantics.reasoners.graph import Graph
 from relationalai.semantics.reasoners.predictive import GNN, PropertyTransformer
 
+# Declares the Customer, Article, and Transaction columns the graph and the transformer read.
+from . import source  # noqa: F401
 from .schema import Article, Customer, Test, Train, Transaction, Val, model
 
 # --------------------------------------------------
