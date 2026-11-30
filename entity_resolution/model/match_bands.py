@@ -38,7 +38,7 @@ model.define(
 )
 
 # Every unordered pair of records, and the share of those comparisons that
-# blocking avoids.
+# blocking avoids. With fewer than two records there is no comparison to avoid, so no share.
 num_all_pairs = model.Relationship(f"there are {Integer:n_pairs} possible record pairs")
 _n_records = Integer.ref()
 model.where(_n_records == aggs.count(Record)).define(
@@ -48,6 +48,6 @@ comparison_reduction = model.Relationship(
     f"blocking avoids {Float:reduction} of the possible comparisons"
 )
 _candidates, _possible = Integer.ref(), Integer.ref()
-model.where(CandidatePairCount(_candidates), num_all_pairs(_possible)).define(
+model.where(CandidatePairCount(_candidates), num_all_pairs(_possible), _possible > 0).define(
     comparison_reduction(1 - floats.float(_candidates) / floats.float(_possible))
 )

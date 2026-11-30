@@ -59,9 +59,11 @@ if __name__ == "__main__":
     print("=" * 64)
     print(f"Records:                 {n_records}")
     print(f"All possible pairs:      {int(published(num_all_pairs))}")
+    # The model publishes no reduction when there are no possible pairs.
+    reduction = model.select(comparison_reduction.alias("value")).to_df()["value"]
     print(
-        f"Candidate pairs:         {int(published(CandidatePairCount))}  "
-        f"({100 * float(published(comparison_reduction)):.1f}% fewer comparisons)"
+        f"Candidate pairs:         {int(published(CandidatePairCount))}"
+        + (f"  ({100 * float(reduction.iloc[0]):.1f}% fewer comparisons)" if len(reduction) else "")
     )
     print(f"Auto-merge matches:      {int(published(num_auto_merges))}  (score >= {AUTO_MERGE})")
     n_review = int(published(num_review_pairs))
