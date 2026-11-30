@@ -234,10 +234,10 @@ def build_candidate_pairs(records: DataFrame):
         elif score >= REVIEW_FLOOR:
             review.append(pair)
 
-    matches = DataFrame(
-        accepted, columns=["pair_id", "rec_a", "rec_b", "score"]
-    )
-    reviews = DataFrame(review, columns=["pair_id", "rec_a", "rec_b", "score"])
+    # Typed columns: an empty frame would otherwise load as text and fail the deploy.
+    pair_types = {"pair_id": "int64", "rec_a": "int64", "rec_b": "int64", "score": "float64"}
+    matches = DataFrame(accepted, columns=list(pair_types)).astype(pair_types)
+    reviews = DataFrame(review, columns=list(pair_types)).astype(pair_types)
     return len(candidates), matches, reviews
 
 
