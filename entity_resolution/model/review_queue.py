@@ -1,13 +1,14 @@
 """Review queue: the accumulation picture if every review-band pair were confirmed. Records
 re-cluster over the accepted and review edges, each confirmed party's exposure is totaled, and the
-parties over the accumulation limit are counted against those auto-resolution finds."""
+confirmed parties over the accumulation limit that hold no party already over it after resolution
+are the breaches the queue surfaces."""
 
 from relationalai.semantics import Float, Integer
 from relationalai.semantics.reasoners.graph import Graph
 from relationalai.semantics.std import aggregates as aggs
 
-from .resolved_parties import ACCUMULATION_LIMIT, num_party_breaches
-from .schema import CandidateMatch, Record, ReviewPair, model
+from .resolved_parties import ACCUMULATION_LIMIT
+from .schema import CandidateMatch, Record, ResolvedParty, ReviewPair, model
 
 # Weakly connected components over the accepted and the review-band pairs.
 review_graph = Graph(
@@ -45,12 +46,25 @@ num_surfaced_breaches = model.Relationship(
     f"confirming the review queue surfaces {Integer:n_parties} breached parties that resolution "
     "misses"
 )
+# A confirmed party that holds a resolved party already over the limit is a breach resolution
+# finds, so only the others count as surfaced.
+ConfirmedParty.holds_resolved_breach = model.Relationship(
+    f"{ConfirmedParty} holds a resolved party over the accumulation limit"
+)
+model.where(
+    _member.confirmed_key == ConfirmedParty.key,
+    _member.resolved_party(ResolvedParty),
+    ResolvedParty.is_over_limit(),
+).define(ConfirmedParty.holds_resolved_breach())
 model.define(
     num_confirmed_breaches(
         aggs.count(ConfirmedParty).where(ConfirmedParty.total_exposure > ACCUMULATION_LIMIT) | 0
-    )
-)
-_confirmed, _resolved = Integer.ref(), Integer.ref()
-model.where(num_confirmed_breaches(_confirmed), num_party_breaches(_resolved)).define(
-    num_surfaced_breaches(_confirmed - _resolved)
+    ),
+    num_surfaced_breaches(
+        aggs.count(ConfirmedParty).where(
+            ConfirmedParty.total_exposure > ACCUMULATION_LIMIT,
+            model.not_(ConfirmedParty.holds_resolved_breach()),
+        )
+        | 0
+    ),
 )
