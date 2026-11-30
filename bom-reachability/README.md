@@ -53,7 +53,7 @@ Built on RelationalAI's graph reasoner: **reachability** for transitive dependen
 ### Access
 
 - A Snowflake account that has the RAI Native App installed.
-- A role that can deploy models, set up once by an account administrator: follow [Set up model deployment](https://private.relational.ai/early-access/model-deploy-setup) (**Try it out**, or **Governed setup** for a shared account). This template has no prescriptive solve, so it needs no PAT setup.
+- A role that can deploy models, set up once by an account administrator: see [Deploy](https://docs.relational.ai/deploy). This template has no prescriptive solve, so it needs no PAT setup.
 - A Snowflake user that holds that role.
 
 ### Tools
