@@ -91,7 +91,7 @@ Multi-solution enumeration via `problem.configure(..., solution_limit=K)` is ava
 
 ### Access
 - A Snowflake account that has the RAI Native App installed.
-- The one-time model deployment setup on that account, done by an account administrator: follow [Set up model deployment](https://private.relational.ai/early-access/model-deploy-setup) through **Governed setup**, **PAT authentication**, and steps 1-2 of **Additional setup for the prescriptive reasoner** (the Quickstart's setup block covers this template's own schema). It gives you a model role, a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse.
+- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse (the Quickstart's setup block covers this template's own schema).
 - A Snowflake user that holds the model role.
 
 ### Tools
@@ -167,7 +167,7 @@ Run these steps from a terminal:
        standard:
          interval_s: 0              # refresh only on deploy or on demand
      schedule: standard
-     pat_secret: <PAT_SECRET>       # these four come from the setup page
+     pat_secret: <PAT_SECRET>       # these four come from the administrator's PAT setup
      pat_eai: <PAT_EAI>
      pat_user: <PAT_USER>
      pat_warehouse: <PAT_WAREHOUSE>

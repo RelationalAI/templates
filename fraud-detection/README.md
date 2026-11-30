@@ -35,7 +35,7 @@ predictive model, and review constraints for your workflow.
 
 - Python 3.10 through 3.14 (the range relationalai 2.3.0 supports).
 - A Snowflake account that has the RAI Native App installed.
-- The one-time model deployment setup on that account, done by an account administrator: follow [Set up model deployment](https://private.relational.ai/early-access/model-deploy-setup) through **Governed setup**, **PAT authentication**, and steps 1-2 of **Additional setup for the prescriptive reasoner**. It creates the model role, a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse.
+- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse.
 - A Snowflake user that holds the model role.
 - The predictive reasoner's compute pool added to the compute-pool network rule that admits the PAT user (the rule from the prescriptive reasoner setup), because the deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator run `ALTER NETWORK RULE <PAT_POOL_NETWORK_RULE> SET VALUE_LIST = (...)`, listing the pools already in the rule plus the predictive one.
 
@@ -147,7 +147,7 @@ Use this sequence to deploy the model, train the classifier, and print the audit
        standard:
          interval_s: 0                  # refresh only on deploy or on demand
      schedule: standard
-     pat_secret: <PAT_SECRET>           # these four come from the setup page
+     pat_secret: <PAT_SECRET>           # these four come from the administrator's PAT setup
      pat_eai: <PAT_EAI>
      pat_user: <PAT_USER>
      pat_warehouse: <PAT_WAREHOUSE>
