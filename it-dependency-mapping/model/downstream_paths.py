@@ -57,9 +57,9 @@ model.where(model.not_(Feature.has_downstream())).define(
     Feature.paths_downstream(0), Feature.max_downstream_depth(0)
 )
 
-# The number of enumerated paths.
+# The number of enumerated paths; zero when the estate has no dependency edges.
 NumPaths = model.Relationship(f"the estate has {Integer:num_paths} downstream dependency paths")
-model.define(NumPaths(aggs.count(p))).where(p)
+model.define(NumPaths(aggs.count(p).where(p) | 0))
 
 # Each path's hop count (its last step), number of features, number of distinct owners, and chain
 # label: the feature names in step order joined with " -> ".
