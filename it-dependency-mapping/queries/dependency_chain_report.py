@@ -109,10 +109,10 @@ if __name__ == "__main__":
     # --------------------------------------------------
     # The longest chain is the worst-case propagation path: a change at its root has
     # to clear every owner along the way. The model publishes its span; its features
-    # are read back in step order. An estate without dependency edges has no chain.
+    # are read back in step order. Without a path there is no chain.
 
-    if maximal.empty:
-        print("\nNo dependency chains: the estate has no dependency edges.")
+    if total_paths == 0:
+        print("\nNo dependency chains: no feature has a downstream dependency.")
         raise SystemExit(0)
     longest = (
         model.where(LongestChain(path), PathSummary(path, hops, n_features, n_owners, chain))
