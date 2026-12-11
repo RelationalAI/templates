@@ -217,11 +217,7 @@ Use this sequence to deploy the model, train the classifier, and print the audit
    PaySim synthetic mobile-money dataset under CC BY-SA 4.0. See
    `data/paysim_mini/LICENSE.txt` for attribution and citation details.
 
-   To score and select again without changing the model, refresh the deployed model, then run the query again:
-
-   ```bash
-   rai models refresh
-   ```
+   To score and select again without changing the model, refresh the deployed model with `rai models refresh`, then run the query again.
 
 8. **Tear down the deployment**
 
