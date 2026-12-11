@@ -55,12 +55,12 @@ The bundled CSVs in `data/` ship with the template; running it needs no source t
 
 ### Tools
 
-- Python 3.10 through 3.14 (the range relationalai 2.3.0 supports)
+- Python 3.11 through 3.14 (the range relationalai 2.5.0 supports)
 - The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
 
 ## Quickstart
 
-Before you start, install Python 3.10 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, a role that can deploy models, and a Snowflake user that holds it.
+Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, a role that can deploy models, and a Snowflake user that holds it.
 
 Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it:
 
@@ -160,7 +160,7 @@ Use this sequence to deploy the model, train the GNN, and query its predictions:
    python train.py
    ```
 
-   Then refresh the deployed model so it predicts with this version: `CALL <DB>.SMOKER_STATUS_PREDICTION_META._INTERNAL_REFRESH_MODEL('standard', NULL);` with your database in place of `<DB>`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
+   Then refresh the deployed model so it predicts with this version: `rai models refresh`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
 
 7. **Query the results**
 
@@ -198,8 +198,8 @@ Use this sequence to deploy the model, train the GNN, and query its predictions:
 
    To predict again without changing the model, refresh the deployed model, then run the query again:
 
-   ```sql
-   CALL <DB>.SMOKER_STATUS_PREDICTION_META._INTERNAL_REFRESH_MODEL('standard', NULL);
+   ```bash
+   rai models refresh
    ```
 
 8. **Tear down the deployment**
@@ -302,7 +302,7 @@ For the full hyperparameter list, see the [Configure a GNN](https://docs.relatio
 
 - **Add categorical demographics** (e.g. occupation, income bracket): list them under `category=[...]` in the `PropertyTransformer`.
 - **Try a multiclass task**: if your label has more than two values (e.g. never / light / heavy smoker), change `task_type="multiclass_classification"` and use `eval_metric="macro_f1"` or `"accuracy"`. The published prediction then carries per-class scores rather than one probability, so update `SmokerPrediction` in `model/smoker_gnn.py` and replace the binary ROC-AUC and the fixed classes `0` and `1` in `model/prediction_metrics.py` with a multiclass metric.
-- **Train a new version**: the registry refuses to overwrite a version, so set a new `version` under `reasoners.predictive.gnns.smoker_status` in `raiconfig.yaml`, then run `python train.py` and the refresh call again.
+- **Train a new version**: the registry refuses to overwrite a version, so set a new `version` under `reasoners.predictive.gnns.smoker_status` in `raiconfig.yaml`, then run `python train.py` and the refresh command again.
 
 ### Scale up / productionize
 
@@ -357,7 +357,7 @@ The GNN keeps its experiments and registered versions in the public schema named
 <details>
 <summary>The report prints <code>(no test-set predictions returned)</code></summary>
 
-The deployed model has not refreshed since a version was registered: the refresh that `rai models deploy` waits for runs before `python train.py`. Run `python train.py` if you haven't, then the refresh call from step 6 of the Quickstart, and query again.
+The deployed model has not refreshed since a version was registered: the refresh that `rai models deploy` waits for runs before `python train.py`. Run `python train.py` if you haven't, then the refresh command from step 6 of the Quickstart, and query again.
 </details>
 
 <details>

@@ -33,7 +33,7 @@ predictive model, and review constraints for your workflow.
 
 ## Prerequisites
 
-- Python 3.10 through 3.14 (the range relationalai 2.3.0 supports).
+- Python 3.11 through 3.14 (the range relationalai 2.5.0 supports).
 - A Snowflake account that has the RAI Native App installed.
 - The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse.
 - A Snowflake user that holds the model role.
@@ -60,13 +60,13 @@ GRANT INHERITED CALLER OWNERSHIP ON ALL MODELS IN SCHEMA <DB>.FRAUD_DETECTION TO
 
 ## Quickstart
 
-Before you start, install Python 3.10 or later and complete the model
+Before you start, install Python 3.11 or later and complete the model
 deployment setup listed under Prerequisites. Graph, Predictive, and
 Prescriptive reasoning are in Public Preview; ask your RelationalAI support
 representative to enable Prescriptive reasoning. Preview features are for
 evaluation and testing, not production applications. The bundled example uses
 local CSVs and runs on CPU without an external dataset or GPU. The template
-pins `relationalai[gnn]==2.3.0` in `pyproject.toml`.
+pins `relationalai[gnn]==2.5.0` in `pyproject.toml`.
 
 Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The classifier keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates:
 
@@ -171,7 +171,7 @@ Use this sequence to deploy the model, train the classifier, and print the audit
    python train.py
    ```
 
-   Then refresh the deployed model so it scores the test transfers with this version and solves the audit selection over those scores: `CALL DB.FRAUD_DETECTION_META._INTERNAL_REFRESH_MODEL('standard', NULL);` with your database in place of `DB`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
+   Then refresh the deployed model so it scores the test transfers with this version and solves the audit selection over those scores: `rai models refresh`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
 
 7. **Query the results**
 
@@ -219,8 +219,8 @@ Use this sequence to deploy the model, train the classifier, and print the audit
 
    To score and select again without changing the model, refresh the deployed model, then run the query again:
 
-   ```sql
-   CALL <DB>.FRAUD_DETECTION_META._INTERNAL_REFRESH_MODEL('standard', NULL);
+   ```bash
+   rai models refresh
    ```
 
 8. **Tear down the deployment**

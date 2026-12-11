@@ -82,12 +82,12 @@ The bundled CSVs ship with the template; there is no source-table setup. The GNN
 
 ### Tools
 
-- Python 3.10 through 3.14 (the range relationalai 2.3.0 supports).
+- Python 3.11 through 3.14 (the range relationalai 2.5.0 supports).
 - The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
 
 ## Quickstart
 
-Before you start, install Python 3.10 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, and a Snowflake user that holds the model role.
+Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, and a Snowflake user that holds the model role.
 
 Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates:
 
@@ -192,7 +192,7 @@ Use this sequence to deploy the model, train the GNN, and query the rolling-hori
    python train.py
    ```
 
-   Then refresh the deployed model so it forecasts supplier capability with this version and solves the three problems over it: `CALL <DB>.MEMORY_SUPPLY_ALLOCATION_META._INTERNAL_REFRESH_MODEL('standard', NULL);` with your database in place of `<DB>`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
+   Then refresh the deployed model so it forecasts supplier capability with this version and solves the three problems over it: `rai models refresh`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
 
 7. **Query the results**
 
@@ -251,8 +251,8 @@ Use this sequence to deploy the model, train the GNN, and query the rolling-hori
 
    To forecast and solve again without changing the model, refresh the deployed model, then run the query again:
 
-   ```sql
-   CALL <DB>.MEMORY_SUPPLY_ALLOCATION_META._INTERNAL_REFRESH_MODEL('standard', NULL);
+   ```bash
+   rai models refresh
    ```
 
 8. **Tear down the deployment**
@@ -374,7 +374,7 @@ Each solve is its own named `Problem` (`memory_supply_allocation_iter_0` to `_2`
 ### Scale up / productionize
 
 - **Engine sizing**: the GNN trains on the predictive reasoner named in `raiconfig.yaml` (`reasoners.predictive.size` sets its size); the LPs solve on the default `highs` solver.
-- **Reproducibility**: pin `relationalai[gnn]==2.3.0`, set `GNN_SEED`, and prefer `USE_PRECOMPUTED_FORECAST = True` for deterministic reruns.
+- **Reproducibility**: pin `relationalai[gnn]==2.5.0`, set `GNN_SEED`, and prefer `USE_PRECOMPUTED_FORECAST = True` for deterministic reruns.
 - **Scheduling**: the deployed model refreshes on its schedule in `raiconfig.yaml` (`interval_s: 0` refreshes only on deploy or on demand); each refresh forecasts with the registered version and re-solves the three problems.
 
 ## Troubleshooting
