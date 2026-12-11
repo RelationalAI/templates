@@ -83,12 +83,12 @@ The bundled CSVs ship with the template; there is no source-table setup. The GNN
 
 ### Tools
 
-- Python 3.10 through 3.14 (the range relationalai 2.3.0 supports).
+- Python 3.11 through 3.14 (the range relationalai 2.5.0 supports).
 - The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
 
 ## Quickstart
 
-Before you start, install Python 3.10 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, and a Snowflake user that holds the model role.
+Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, and a Snowflake user that holds the model role.
 
 Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates:
 
@@ -193,7 +193,7 @@ Use this sequence to deploy the model, train the GNN, and query the recovery pla
    python train.py
    ```
 
-   Then refresh the deployed model so it predicts with this version and solves again over those predictions: `CALL <DB>.TELCO_NETWORK_RECOVERY_META._INTERNAL_REFRESH_MODEL('standard', NULL);` with your database in place of `<DB>`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
+   Then refresh the deployed model so it predicts with this version and solves again over those predictions: `rai models refresh`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
 
 7. **Query the results**
 
@@ -260,8 +260,8 @@ Use this sequence to deploy the model, train the GNN, and query the recovery pla
 
    To predict and solve again without changing the model, refresh the deployed model, then run the query again:
 
-   ```sql
-   CALL <DB>.TELCO_NETWORK_RECOVERY_META._INTERNAL_REFRESH_MODEL('standard', NULL);
+   ```bash
+   rai models refresh
    ```
 
 8. **Tear down the deployment**
@@ -405,7 +405,7 @@ The GNN keeps its experiments and registered versions in the public schema named
 <details>
 <summary>The report prints <code>(no predictions returned)</code></summary>
 
-The deployed model has not refreshed since a version was registered: the refresh that `rai models deploy` waits for runs before `python train.py`. Run `python train.py` if you haven't, then the refresh call from step 6 of the Quickstart, and query again.
+The deployed model has not refreshed since a version was registered: the refresh that `rai models deploy` waits for runs before `python train.py`. Run `python train.py` if you haven't, then the refresh command from step 6 of the Quickstart, and query again.
 </details>
 
 <details>
