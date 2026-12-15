@@ -34,6 +34,7 @@ predictive model, and review constraints for your workflow.
 ## Prerequisites
 
 - Python 3.11 through 3.14 (the range relationalai 2.5.0 supports).
+- The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
 - A Snowflake account that has the RAI Native App installed.
 - The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) restricted to the model role and stored as a secret, an external access integration, a PAT user, and a warehouse.
 - A Snowflake user that holds the model role.
