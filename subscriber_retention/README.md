@@ -57,8 +57,21 @@ Built using the **graph reasoner** (PageRank on the call graph) and the **predic
 ### Access
 
 - A Snowflake account that has the RAI Native App installed.
-- A role that can deploy models, set up once by an account administrator: see [Deploy](https://docs.relational.ai/deploy). This template has no prescriptive solve, so it needs no PAT setup.
-- A Snowflake user that holds that role.
+- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) restricted to the model role and stored as a secret, an external access integration, a PAT user, and a warehouse. The deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user, so the registered model belongs to the model role.
+- A Snowflake user that holds the model role.
+- A network policy on the PAT user that allows connections from the predictive reasoner's compute pool. Snowflake accepts a PAT login only when a network policy applies to the user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator add the pool to the compute-pool network rule that the policy allows.
+
+The model role creates and owns this template's schemas, so it needs no further grants, but those jobs need caller grants for the RAI Native App on the public schema. Once the SQL at the start of the Quickstart has created this template's schemas, have an administrator run:
+
+```sql
+GRANT CALLER USAGE, CREATE TABLE ON SCHEMA <DB>.SUBSCRIBER_RETENTION TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT, INSERT ON ALL TABLES IN SCHEMA <DB>.SUBSCRIBER_RETENTION TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.SUBSCRIBER_RETENTION TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER USAGE ON ALL FILE FORMATS IN SCHEMA <DB>.SUBSCRIBER_RETENTION TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER CREATE EXPERIMENT, CREATE MODEL ON SCHEMA <DB>.SUBSCRIBER_RETENTION TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER USAGE, MODIFY ON ALL EXPERIMENTS IN SCHEMA <DB>.SUBSCRIBER_RETENTION TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER OWNERSHIP ON ALL MODELS IN SCHEMA <DB>.SUBSCRIBER_RETENTION TO APPLICATION <RAI_APP_NAME>;
+```
 
 The bundled CSVs ship with the template; there is no source-table setup. The GNN trains on the predictive reasoner and stores its experiments and registered versions in the template's public schema.
 
@@ -69,7 +82,7 @@ The bundled CSVs ship with the template; there is no source-table setup. The GNN
 
 ## Quickstart
 
-Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, a role that can deploy models, and a Snowflake user that holds it.
+Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the model deployment and PAT setup, and a Snowflake user that holds the model role.
 
 Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it:
 
@@ -147,6 +160,10 @@ Use this sequence to deploy the model, train the GNN, and query the churn report
        standard:
          interval_s: 0                  # refresh only on deploy or on demand
      schedule: standard
+     pat_secret: <PAT_SECRET>           # these four come from the administrator's PAT setup
+     pat_eai: <PAT_EAI>
+     pat_user: <PAT_USER>
+     pat_warehouse: <PAT_WAREHOUSE>
    ```
 
 5. **Deploy the model**

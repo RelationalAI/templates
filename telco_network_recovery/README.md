@@ -56,21 +56,14 @@ Built using **predictive reasoning** (GNN on a heterogeneous graph), **rules-bas
 ### Access
 
 - A Snowflake account that has the RAI Native App installed.
-- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse (the Quickstart covers this template's own schemas).
+- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) restricted to the model role and stored as a secret, an external access integration, a PAT user, and a warehouse (the Quickstart covers this template's own schemas).
 - A Snowflake user that holds the model role.
 - The predictive reasoner's compute pool added to the compute-pool network rule that admits the PAT user (the rule from the prescriptive reasoner setup), because the deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator run `ALTER NETWORK RULE <PAT_POOL_NETWORK_RULE> SET VALUE_LIST = (...)`, listing the pools already in the rule plus the predictive one.
 
-Those jobs need grants for the PAT user's role (`<PAT_ROLE>`) and matching caller grants for the RAI Native App. Once the SQL at the start of the Quickstart has created this template's schemas, have an administrator run:
+The model role creates and owns this template's schemas, so it needs no further grants, but those jobs need caller grants for the RAI Native App on the public schema. Once the SQL at the start of the Quickstart has created this template's schemas, have an administrator run:
 
 ```sql
-GRANT USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO ROLE <PAT_ROLE>;
-GRANT USAGE ON DATABASE <DB> TO ROLE <PAT_ROLE>;
-GRANT USAGE ON SCHEMA <DB>.TELCO_NETWORK_RECOVERY_META TO ROLE <PAT_ROLE>;
-GRANT SELECT ON ALL VIEWS IN SCHEMA <DB>.TELCO_NETWORK_RECOVERY_META TO ROLE <PAT_ROLE>;
-GRANT SELECT ON FUTURE VIEWS IN SCHEMA <DB>.TELCO_NETWORK_RECOVERY_META TO ROLE <PAT_ROLE>;
-GRANT USAGE, CREATE TABLE, CREATE STAGE, CREATE FILE FORMAT ON SCHEMA <DB>.TELCO_NETWORK_RECOVERY TO ROLE <PAT_ROLE>;
-GRANT CREATE EXPERIMENT, CREATE MODEL ON SCHEMA <DB>.TELCO_NETWORK_RECOVERY TO ROLE <PAT_ROLE>;
-GRANT CALLER USAGE, CREATE TABLE, CREATE STAGE, CREATE FILE FORMAT ON SCHEMA <DB>.TELCO_NETWORK_RECOVERY TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE, CREATE TABLE ON SCHEMA <DB>.TELCO_NETWORK_RECOVERY TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER SELECT, INSERT ON ALL TABLES IN SCHEMA <DB>.TELCO_NETWORK_RECOVERY TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.TELCO_NETWORK_RECOVERY TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER USAGE ON ALL FILE FORMATS IN SCHEMA <DB>.TELCO_NETWORK_RECOVERY TO APPLICATION <RAI_APP_NAME>;
