@@ -40,9 +40,24 @@ predictive model, and review constraints for your workflow.
 - A Snowflake user that holds the model role.
 - The predictive reasoner's compute pool added to the compute-pool network rule that admits the PAT user (the rule from the prescriptive reasoner setup), because the deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator run `ALTER NETWORK RULE <PAT_POOL_NETWORK_RULE> SET VALUE_LIST = (...)`, listing the pools already in the rule plus the predictive one.
 
-The model role creates and owns this template's schemas, so it needs no further grants, but those jobs need caller grants for the RAI Native App on the public schema. Once the SQL at the start of the Quickstart has created this template's schemas, have an administrator run:
+Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The classifier keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates. The model role owns both schemas, so every grant is to the RAI Native App:
 
 ```sql
+-- as the model role
+CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION;
+CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION_META;
+
+-- as an administrator
+GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
 GRANT CALLER USAGE, CREATE TABLE ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER SELECT, INSERT ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
@@ -55,36 +70,12 @@ GRANT INHERITED CALLER OWNERSHIP ON ALL MODELS IN SCHEMA <DB>.FRAUD_DETECTION TO
 ## Quickstart
 
 Before you start, install Python 3.11 or later and complete the model
-deployment setup listed under Prerequisites. Graph, Predictive, and
+deployment setup, schemas, and grants listed under Prerequisites. Graph, Predictive, and
 Prescriptive reasoning are in Public Preview; ask your RelationalAI support
 representative to enable Prescriptive reasoning. Preview features are for
 evaluation and testing, not production applications. The bundled example uses
 local CSVs and runs on CPU without an external dataset or GPU. The template
 pins `relationalai[gnn]==2.5.0` in `pyproject.toml`.
-
-Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The classifier keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates:
-
-```sql
--- as the model role
-CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION;
-CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION_META;
-
--- as an administrator
-GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT USAGE ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE EXPERIMENT ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE MODEL ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-
-```
 
 Use this sequence to deploy the model, train the classifier, and print the audit queue:
 

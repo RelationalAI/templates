@@ -59,9 +59,24 @@ This template shows how RelationalAI answers that question on a single shared mo
 - A Snowflake user that holds the model role.
 - The predictive reasoner's compute pool added to the compute-pool network rule that admits the PAT user (the rule from the prescriptive reasoner setup), because the deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator run `ALTER NETWORK RULE <PAT_POOL_NETWORK_RULE> SET VALUE_LIST = (...)`, listing the pools already in the rule plus the predictive one.
 
-The model role creates and owns this template's schemas, so it needs no further grants, but those jobs need caller grants for the RAI Native App on the public schema. Once the SQL at the start of the Quickstart has created this template's schemas, have an administrator run:
+Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates. The model role owns both schemas, so every grant is to the RAI Native App:
 
 ```sql
+-- as the model role
+CREATE SCHEMA IF NOT EXISTS <DB>.MEMORY_SUPPLY_ALLOCATION;
+CREATE SCHEMA IF NOT EXISTS <DB>.MEMORY_SUPPLY_ALLOCATION_META;
+
+-- as an administrator
+GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
 GRANT CALLER USAGE, CREATE TABLE ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER SELECT, INSERT ON ALL TABLES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION TO APPLICATION <RAI_APP_NAME>;
@@ -80,31 +95,7 @@ The bundled CSVs ship with the template; there is no source-table setup. The GNN
 
 ## Quickstart
 
-Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, and a Snowflake user that holds the model role.
-
-Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates:
-
-```sql
--- as the model role
-CREATE SCHEMA IF NOT EXISTS <DB>.MEMORY_SUPPLY_ALLOCATION;
-CREATE SCHEMA IF NOT EXISTS <DB>.MEMORY_SUPPLY_ALLOCATION_META;
-
--- as an administrator
-GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT USAGE ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE EXPERIMENT ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE MODEL ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.MEMORY_SUPPLY_ALLOCATION_META TO APPLICATION <RAI_APP_NAME>;
-
-```
+Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, this template's schemas and grants, and a Snowflake user that holds the model role.
 
 Use this sequence to deploy the model, train the GNN, and query the rolling-horizon plans:
 
