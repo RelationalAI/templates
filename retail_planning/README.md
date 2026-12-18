@@ -58,21 +58,29 @@ Assumes familiarity with Python, basic ML concepts (classification, regression, 
 ### Access
 
 - A Snowflake account that has the RAI Native App installed.
-- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse (the Quickstart covers this template's own schemas).
+- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) restricted to the model role and stored as a secret, an external access integration, a PAT user, and a warehouse (the Quickstart covers this template's own schemas).
 - A Snowflake user that holds the model role.
 - The predictive reasoner's compute pool added to the compute-pool network rule that admits the PAT user (the rule from the prescriptive reasoner setup), because the deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator run `ALTER NETWORK RULE <PAT_POOL_NETWORK_RULE> SET VALUE_LIST = (...)`, listing the pools already in the rule plus the predictive one.
 
-Those jobs need grants for the PAT user's role (`<PAT_ROLE>`) and matching caller grants for the RAI Native App. Once the SQL at the start of the Quickstart has created this template's schemas, have an administrator run:
+Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates. The model role owns both schemas, so every grant is to the RAI Native App:
 
 ```sql
-GRANT USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO ROLE <PAT_ROLE>;
-GRANT USAGE ON DATABASE <DB> TO ROLE <PAT_ROLE>;
-GRANT USAGE ON SCHEMA <DB>.RETAIL_PLANNING_META TO ROLE <PAT_ROLE>;
-GRANT SELECT ON ALL VIEWS IN SCHEMA <DB>.RETAIL_PLANNING_META TO ROLE <PAT_ROLE>;
-GRANT SELECT ON FUTURE VIEWS IN SCHEMA <DB>.RETAIL_PLANNING_META TO ROLE <PAT_ROLE>;
-GRANT USAGE, CREATE TABLE, CREATE STAGE, CREATE FILE FORMAT ON SCHEMA <DB>.RETAIL_PLANNING TO ROLE <PAT_ROLE>;
-GRANT CREATE EXPERIMENT, CREATE MODEL ON SCHEMA <DB>.RETAIL_PLANNING TO ROLE <PAT_ROLE>;
-GRANT CALLER USAGE, CREATE TABLE, CREATE STAGE, CREATE FILE FORMAT ON SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
+-- as the model role
+CREATE SCHEMA IF NOT EXISTS <DB>.RETAIL_PLANNING;
+CREATE SCHEMA IF NOT EXISTS <DB>.RETAIL_PLANNING_META;
+
+-- as an administrator
+GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE, CREATE TABLE ON SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER SELECT, INSERT ON ALL TABLES IN SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER USAGE ON ALL FILE FORMATS IN SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
@@ -85,36 +93,12 @@ The bundled CSVs ship with the template; there is no source-table setup and no G
 
 ### Tools
 
-- Python 3.10 through 3.14 (the range relationalai 2.3.0 supports).
+- Python 3.11 through 3.14 (the range relationalai 2.5.0 supports).
 - The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
 
 ## Quickstart
 
-Before you start, install Python 3.10 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, and a Snowflake user that holds the model role.
-
-Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates:
-
-```sql
--- as the model role
-CREATE SCHEMA IF NOT EXISTS <DB>.RETAIL_PLANNING;
-CREATE SCHEMA IF NOT EXISTS <DB>.RETAIL_PLANNING_META;
-
--- as an administrator
-GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT USAGE ON SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE EXPERIMENT ON SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE MODEL ON SCHEMA <DB>.RETAIL_PLANNING TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.RETAIL_PLANNING_META TO APPLICATION <RAI_APP_NAME>;
-
-```
+Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the one-time model deployment setup, this template's schemas and grants, and a Snowflake user that holds the model role.
 
 Use this sequence to deploy the model, train the GNN, and query the markdown and production plans:
 
@@ -195,7 +179,7 @@ Use this sequence to deploy the model, train the GNN, and query the markdown and
    python train.py
    ```
 
-   Then refresh the deployed model so it predicts sales with this version and solves both problems over the adjusted demand: `CALL <DB>.RETAIL_PLANNING_META._INTERNAL_REFRESH_MODEL('standard', NULL);` with your database in place of `<DB>`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
+   Then refresh the deployed model so it predicts sales with this version and solves both problems over the adjusted demand: `rai models refresh`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
 
 7. **Query the results**
 
@@ -262,8 +246,8 @@ Use this sequence to deploy the model, train the GNN, and query the markdown and
 
    To predict and solve again without changing the model, refresh the deployed model, then run the query again:
 
-   ```sql
-   CALL <DB>.RETAIL_PLANNING_META._INTERNAL_REFRESH_MODEL('standard', NULL);
+   ```bash
+   rai models refresh
    ```
 
 8. **Tear down the deployment**

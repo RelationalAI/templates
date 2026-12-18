@@ -49,21 +49,11 @@ Assumes familiarity with Python, basic ML concepts (regression, RMSE), and time-
 ### Access
 
 - A Snowflake account that has the RAI Native App installed.
-- A role that can deploy models, set up once by an account administrator: see [Deploy](https://docs.relational.ai/deploy). This template has no prescriptive solve, so it needs no PAT setup.
-- A Snowflake user that holds that role.
+- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) restricted to the model role and stored as a secret, an external access integration, a PAT user, and a warehouse. The deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user, so the registered model belongs to the model role.
+- A Snowflake user that holds the model role.
+- A network policy on the PAT user that allows connections from the predictive reasoner's compute pool. Snowflake accepts a PAT login only when a network policy applies to the user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator add the pool to the compute-pool network rule that the policy allows.
 
-The bundled CSVs ship with the template; there is no source-table setup. The GNN trains on the predictive reasoner and stores its experiments and registered versions in the template's public schema.
-
-### Tools
-
-- Python 3.10 through 3.14 (the range relationalai 2.3.0 supports)
-- The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
-
-## Quickstart
-
-Before you start, install Python 3.10 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, a role that can deploy models, and a Snowflake user that holds it.
-
-Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it:
+Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The GNN keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it. The model role owns both schemas, so every grant is to the RAI Native App:
 
 ```sql
 -- as the model role
@@ -72,19 +62,28 @@ CREATE SCHEMA IF NOT EXISTS <DB>.DEMAND_FORECASTING_META;
 
 -- as an administrator
 GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT USAGE ON SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE EXPERIMENT ON SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE MODEL ON SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
 GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
 GRANT CALLER USAGE ON SCHEMA <DB>.DEMAND_FORECASTING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON WAREHOUSE <WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.DEMAND_FORECASTING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.DEMAND_FORECASTING_META TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.DEMAND_FORECASTING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.DEMAND_FORECASTING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.DEMAND_FORECASTING_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.DEMAND_FORECASTING_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE, CREATE TABLE ON SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT, INSERT ON ALL TABLES IN SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER USAGE ON ALL FILE FORMATS IN SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER CREATE EXPERIMENT, CREATE MODEL ON SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER USAGE, MODIFY ON ALL EXPERIMENTS IN SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER OWNERSHIP ON ALL MODELS IN SCHEMA <DB>.DEMAND_FORECASTING TO APPLICATION <RAI_APP_NAME>;
 ```
+
+The bundled CSVs ship with the template; there is no source-table setup. The GNN trains on the predictive reasoner and stores its experiments and registered versions in the template's public schema.
+
+### Tools
+
+- Python 3.11 through 3.14 (the range relationalai 2.5.0 supports)
+- The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
+
+## Quickstart
+
+Before you start, install Python 3.11 or later and complete the access prerequisites above: a Snowflake account with the RAI Native App, the model deployment and PAT setup, this template's schemas and grants, and a Snowflake user that holds the model role.
 
 Use this sequence to deploy the model, train the GNN, and query its forecast:
 
@@ -139,6 +138,10 @@ Use this sequence to deploy the model, train the GNN, and query its forecast:
        standard:
          interval_s: 0                  # refresh only on deploy or on demand
      schedule: standard
+     pat_secret: <PAT_SECRET>           # these four come from the administrator's PAT setup
+     pat_eai: <PAT_EAI>
+     pat_user: <PAT_USER>
+     pat_warehouse: <PAT_WAREHOUSE>
    ```
 
 5. **Deploy the model**
@@ -161,7 +164,7 @@ Use this sequence to deploy the model, train the GNN, and query its forecast:
    python train.py
    ```
 
-   Then refresh the deployed model so it predicts with this version: `CALL <DB>.DEMAND_FORECASTING_META._INTERNAL_REFRESH_MODEL('standard', NULL);` with your database in place of `<DB>`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
+   Then refresh the deployed model so it predicts with this version: `rai models refresh`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
 
 7. **Query the results**
 
@@ -195,8 +198,8 @@ Use this sequence to deploy the model, train the GNN, and query its forecast:
 
    To predict again without changing the model, refresh the deployed model, then run the query again:
 
-   ```sql
-   CALL <DB>.DEMAND_FORECASTING_META._INTERNAL_REFRESH_MODEL('standard', NULL);
+   ```bash
+   rai models refresh
    ```
 
 8. **Tear down the deployment**
@@ -329,7 +332,7 @@ The GNN keeps its experiments and registered versions in the public schema named
 <details>
 <summary>The report prints <code>(no predictions returned)</code></summary>
 
-The deployed model has not refreshed since a version was registered: the refresh that `rai models deploy` waits for runs before `python train.py`. Run `python train.py` if you haven't, then the refresh call from step 6 of the Quickstart, and query again.
+The deployed model has not refreshed since a version was registered: the refresh that `rai models deploy` waits for runs before `python train.py`. Run `python train.py` if you haven't, then the refresh command from step 6 of the Quickstart, and query again.
 </details>
 
 ## Related templates

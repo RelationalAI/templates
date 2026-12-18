@@ -33,23 +33,32 @@ predictive model, and review constraints for your workflow.
 
 ## Prerequisites
 
-- Python 3.10 through 3.14 (the range relationalai 2.3.0 supports).
+- Python 3.11 through 3.14 (the range relationalai 2.5.0 supports).
+- The `relationalai[gnn]` SDK and the `rai` CLI (installed by the Quickstart's `python -m pip install .`).
 - A Snowflake account that has the RAI Native App installed.
-- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) stored as a secret, an external access integration, a PAT user, and a warehouse.
+- The one-time model deployment setup on that account, done by an account administrator: a model role that can deploy models (see [Deploy](https://docs.relational.ai/deploy)), plus a programmatic access token (PAT) restricted to the model role and stored as a secret, an external access integration, a PAT user, and a warehouse.
 - A Snowflake user that holds the model role.
 - The predictive reasoner's compute pool added to the compute-pool network rule that admits the PAT user (the rule from the prescriptive reasoner setup), because the deployed model runs this template's GNN training, scoring, and registration jobs as the PAT user. Check the pool names in your account with `SHOW COMPUTE POOLS` (for example `RELATIONAL_AI_HIGHMEM_X64_S_ML`), and have an administrator run `ALTER NETWORK RULE <PAT_POOL_NETWORK_RULE> SET VALUE_LIST = (...)`, listing the pools already in the rule plus the predictive one.
 
-Those jobs need grants for the PAT user's role (`<PAT_ROLE>`) and matching caller grants for the RAI Native App. Once the SQL at the start of the Quickstart has created this template's schemas, have an administrator run:
+Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The classifier keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates. The model role owns both schemas, so every grant is to the RAI Native App:
 
 ```sql
-GRANT USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO ROLE <PAT_ROLE>;
-GRANT USAGE ON DATABASE <DB> TO ROLE <PAT_ROLE>;
-GRANT USAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO ROLE <PAT_ROLE>;
-GRANT SELECT ON ALL VIEWS IN SCHEMA <DB>.FRAUD_DETECTION_META TO ROLE <PAT_ROLE>;
-GRANT SELECT ON FUTURE VIEWS IN SCHEMA <DB>.FRAUD_DETECTION_META TO ROLE <PAT_ROLE>;
-GRANT USAGE, CREATE TABLE, CREATE STAGE, CREATE FILE FORMAT ON SCHEMA <DB>.FRAUD_DETECTION TO ROLE <PAT_ROLE>;
-GRANT CREATE EXPERIMENT, CREATE MODEL ON SCHEMA <DB>.FRAUD_DETECTION TO ROLE <PAT_ROLE>;
-GRANT CALLER USAGE, CREATE TABLE, CREATE STAGE, CREATE FILE FORMAT ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
+-- as the model role
+CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION;
+CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION_META;
+
+-- as an administrator
+GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
+GRANT CALLER USAGE, CREATE TABLE ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER SELECT, INSERT ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
 GRANT INHERITED CALLER USAGE ON ALL FILE FORMATS IN SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
@@ -60,37 +69,13 @@ GRANT INHERITED CALLER OWNERSHIP ON ALL MODELS IN SCHEMA <DB>.FRAUD_DETECTION TO
 
 ## Quickstart
 
-Before you start, install Python 3.10 or later and complete the model
-deployment setup listed under Prerequisites. Graph, Predictive, and
+Before you start, install Python 3.11 or later and complete the model
+deployment setup, schemas, and grants listed under Prerequisites. Graph, Predictive, and
 Prescriptive reasoning are in Public Preview; ask your RelationalAI support
 representative to enable Prescriptive reasoning. Preview features are for
 evaluation and testing, not production applications. The bundled example uses
 local CSVs and runs on CPU without an external dataset or GPU. The template
-pins `relationalai[gnn]==2.3.0` in `pyproject.toml`.
-
-Before the first deploy, create this template's two schemas as the model role, and have an administrator grant the RAI Native App access to them. The classifier keeps its experiments and registered versions in the public schema, and the internal schema holds only this model's objects, so the grants cover all of it, including the solver's result tables that the deploy creates:
-
-```sql
--- as the model role
-CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION;
-CREATE SCHEMA IF NOT EXISTS <DB>.FRAUD_DETECTION_META;
-
--- as an administrator
-GRANT USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT USAGE ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE EXPERIMENT ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
-GRANT CREATE MODEL ON SCHEMA <DB>.FRAUD_DETECTION TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON DATABASE <DB> TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER USAGE ON WAREHOUSE <PAT_WAREHOUSE> TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL DYNAMIC TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER SELECT ON ALL VIEWS IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER INSERT, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT CALLER CREATE TABLE, CREATE STAGE ON SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-GRANT INHERITED CALLER READ, WRITE ON ALL STAGES IN SCHEMA <DB>.FRAUD_DETECTION_META TO APPLICATION <RAI_APP_NAME>;
-
-```
+pins `relationalai[gnn]==2.5.0` in `pyproject.toml`.
 
 Use this sequence to deploy the model, train the classifier, and print the audit queue:
 
@@ -171,7 +156,7 @@ Use this sequence to deploy the model, train the classifier, and print the audit
    python train.py
    ```
 
-   Then refresh the deployed model so it scores the test transfers with this version and solves the audit selection over those scores: `CALL DB.FRAUD_DETECTION_META._INTERNAL_REFRESH_MODEL('standard', NULL);` with your database in place of `DB`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
+   Then refresh the deployed model so it scores the test transfers with this version and solves the audit selection over those scores: `rai models refresh`. The registry refuses to overwrite a version, so to retrain, set a new `version` in `raiconfig.yaml` first.
 
 7. **Query the results**
 
@@ -217,11 +202,7 @@ Use this sequence to deploy the model, train the classifier, and print the audit
    PaySim synthetic mobile-money dataset under CC BY-SA 4.0. See
    `data/paysim_mini/LICENSE.txt` for attribution and citation details.
 
-   To score and select again without changing the model, refresh the deployed model, then run the query again:
-
-   ```sql
-   CALL <DB>.FRAUD_DETECTION_META._INTERNAL_REFRESH_MODEL('standard', NULL);
-   ```
+   To score and select again without changing the model, refresh the deployed model with `rai models refresh`, then run the query again.
 
 8. **Tear down the deployment**
 
